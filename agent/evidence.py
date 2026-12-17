@@ -66,6 +66,7 @@ def get_order(session: Session, order_id: int) -> dict | None:
         "order_amount": _money(order.order_amount),
         "order_status": _value(order.order_status),
         "order_date": _iso(order.order_date),
+        "delivery_date": _iso(order.delivery_date),
     }
 
 
