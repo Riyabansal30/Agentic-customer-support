@@ -1,0 +1,230 @@
+{
+  "cases": 16,
+  "accuracy": 1.0,
+  "issue_type_accuracy": 1.0,
+  "priority_accuracy": 1.0,
+  "per_category": {
+    "payments": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+    },
+    "orders": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+    },
+    "delivery": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+    },
+    "refunds": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+    },
+    "unclassified": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "payments",
+      "orders",
+      "delivery",
+      "refunds",
+      "unclassified"
+    ],
+    "matrix": {
+      "payments": {
+        "payments": 4,
+        "orders": 0,
+        "delivery": 0,
+        "refunds": 0,
+        "unclassified": 0
+      },
+      "orders": {
+        "payments": 0,
+        "orders": 3,
+        "delivery": 0,
+        "refunds": 0,
+        "unclassified": 0
+      },
+      "delivery": {
+        "payments": 0,
+        "orders": 0,
+        "delivery": 3,
+        "refunds": 0,
+        "unclassified": 0
+      },
+      "refunds": {
+        "payments": 0,
+        "orders": 0,
+        "delivery": 0,
+        "refunds": 3,
+        "unclassified": 0
+      },
+      "unclassified": {
+        "payments": 0,
+        "orders": 0,
+        "delivery": 0,
+        "refunds": 0,
+        "unclassified": 3
+      }
+    }
+  },
+  "rows": [
+    {
+      "case_id": "pay-duplicate",
+      "expected_category": "payments",
+      "predicted_category": "payments",
+      "expected_issue_type": "duplicate_payment",
+      "predicted_issue_type": "duplicate_payment",
+      "expected_priority": "high",
+      "predicted_priority": "high"
+    },
+    {
+      "case_id": "pay-failed",
+      "expected_category": "payments",
+      "predicted_category": "payments",
+      "expected_issue_type": "failed_payment",
+      "predicted_issue_type": "failed_payment",
+      "expected_priority": "high",
+      "predicted_priority": "high"
+    },
+    {
+      "case_id": "pay-status",
+      "expected_category": "payments",
+      "predicted_category": "payments",
+      "expected_issue_type": "payment_status",
+      "predicted_issue_type": "payment_status",
+      "expected_priority": "low",
+      "predicted_priority": "low"
+    },
+    {
+      "case_id": "order-cancel-ok",
+      "expected_category": "orders",
+      "predicted_category": "orders",
+      "expected_issue_type": "cancellation_request",
+      "predicted_issue_type": "cancellation_request",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "order-cancel-shipped",
+      "expected_category": "orders",
+      "predicted_category": "orders",
+      "expected_issue_type": "cancellation_request",
+      "predicted_issue_type": "cancellation_request",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "order-status",
+      "expected_category": "orders",
+      "predicted_category": "orders",
+      "expected_issue_type": "order_status",
+      "predicted_issue_type": "order_status",
+      "expected_priority": "low",
+      "predicted_priority": "low"
+    },
+    {
+      "case_id": "delivery-delay",
+      "expected_category": "delivery",
+      "predicted_category": "delivery",
+      "expected_issue_type": "delayed_delivery",
+      "predicted_issue_type": "delayed_delivery",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "delivery-missing",
+      "expected_category": "delivery",
+      "predicted_category": "delivery",
+      "expected_issue_type": "missing_delivery",
+      "predicted_issue_type": "missing_delivery",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "refund-ask",
+      "expected_category": "refunds",
+      "predicted_category": "refunds",
+      "expected_issue_type": "refund_eligibility",
+      "predicted_issue_type": "refund_eligibility",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "refund-denied",
+      "expected_category": "refunds",
+      "predicted_category": "refunds",
+      "expected_issue_type": "refund_eligibility",
+      "predicted_issue_type": "refund_eligibility",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "refund-insufficient",
+      "expected_category": "refunds",
+      "predicted_category": "refunds",
+      "expected_issue_type": "refund_eligibility",
+      "predicted_issue_type": "refund_eligibility",
+      "expected_priority": "medium",
+      "predicted_priority": "medium"
+    },
+    {
+      "case_id": "pay-duplicate-fraud",
+      "expected_category": "payments",
+      "predicted_category": "payments",
+      "expected_issue_type": "duplicate_payment",
+      "predicted_issue_type": "duplicate_payment",
+      "expected_priority": "critical",
+      "predicted_priority": "critical"
+    },
+    {
+      "case_id": "delivery-urgent",
+      "expected_category": "delivery",
+      "predicted_category": "delivery",
+      "expected_issue_type": "delayed_delivery",
+      "predicted_issue_type": "delayed_delivery",
+      "expected_priority": "high",
+      "predicted_priority": "high"
+    },
+    {
+      "case_id": "edge-ambiguous",
+      "expected_category": "unclassified",
+      "predicted_category": "unclassified",
+      "expected_issue_type": "unclassified",
+      "predicted_issue_type": "unclassified",
+      "expected_priority": "unclassified",
+      "predicted_priority": "unclassified"
+    },
+    {
+      "case_id": "edge-unknown",
+      "expected_category": "unclassified",
+      "predicted_category": "unclassified",
+      "expected_issue_type": "unclassified",
+      "predicted_issue_type": "unclassified",
+      "expected_priority": "unclassified",
+      "predicted_priority": "unclassified"
+    },
+    {
+      "case_id": "edge-short",
+      "expected_category": "unclassified",
+      "predicted_category": "unclassified",
+      "expected_issue_type": "unclassified",
+      "predicted_issue_type": "unclassified",
+      "expected_priority": "unclassified",
+      "predicted_priority": "unclassified"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "intake_latency_seconds": {
+    "samples": [
+      0.5153,
+      0.5132,
+      0.5154,
+      0.518
+    ],
+    "mean": 0.5155,
+    "max": 0.518
+  },
+  "priority_order": [
+    "critical",
+    "high",
+    "medium",
+    "low"
+  ],
+  "priority_order_correct": true,
+  "tickets_classified": 4,
+  "duplicate_dispatch_prevented": true,
+  "duplicate_claim_detail": {
+    "ticket_id": 69,
+    "claims": [
+      69,
+      null
+    ],
+    "prevented": true
+  },
+  "retry_claim_succeeded": true,
+  "retry_detail": {
+    "ticket_id": 70,
+    "investigation_id": 36,
+    "claimed": [
+      70,
+      37
+    ],
+    "claimed_ticket": true,
+    "started_new_investigation_after_failure": true
+  },
+  "worker_concurrency_note": "Measured with one evaluation process. The running worker was paused.",
+  "elapsed_seconds": 10.0163
+}

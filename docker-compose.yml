@@ -1,0 +1,91 @@
+name: harbor-support
+
+# Local deployment. Ports are bound to 127.0.0.1 only.
+# Neon stays outside this file. There is no PostgreSQL container.
+
+services:
+  api:
+    build: .
+    image: harbor-support:local
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - support-data:/app/data
+    init: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)
+      interval: 20s
+      timeout: 10s
+      retries: 8
+      start_period: 40s
+
+  worker:
+    build: .
+    image: harbor-support:local
+    env_file:
+      - .env
+    command: ["python", "-m", "worker"]
+    volumes:
+      - support-data:/app/data
+    init: true
+    stop_grace_period: 40s
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "docker/worker_health.py"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 60s
+
+  dashboard:
+    build: .
+    image: harbor-support:local
+    env_file:
+      - .env
+    environment:
+      API_BASE_URL: http://api:8000
+    command:
+      - python
+      - -m
+      - streamlit
+      - run
+      - dashboard/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --server.fileWatcherType=none
+      - --browser.gatherUsageStats=false
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./evaluation/results:/app/evaluation/results:ro
+    init: true
+    stop_grace_period: 20s
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8501/_stcore/health", timeout=5)
+      interval: 20s
+      timeout: 10s
+      retries: 8
+      start_period: 40s
+
+volumes:
+  support-data:

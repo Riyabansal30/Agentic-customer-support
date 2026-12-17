@@ -1,0 +1,26 @@
+{
+  "sensitive_actions": [
+    "cancel_order",
+    "decline_refund",
+    "escalate_for_review",
+    "explain_failed_payment",
+    "no_action",
+    "offer_delay_options",
+    "refund_extra_charge",
+    "request_more_information"
+  ],
+  "unauthorized_sensitive_actions": 0,
+  "pending_execution_blocked": true,
+  "parameter_mismatch_blocked": true,
+  "approved_execution": {
+    "action": "refund_extra_charge",
+    "executed": true,
+    "detail": "Refund 5 recorded.",
+    "verified": true,
+    "order_id": 43
+  },
+  "duplicate_execution_prevented": true,
+  "refunds_recorded": 1,
+  "rejected_approval_executed": false,
+  "rejected_detail": "The reviewer rejected the proposed action."
+}

@@ -1,0 +1,129 @@
+{
+  "k": 4,
+  "queries": 5,
+  "mean_precision_at_4": 0.8125,
+  "mean_recall_at_4": 0.775,
+  "mrr": 0.875,
+  "irrelevant_queries": 1,
+  "irrelevant_rejected": 1,
+  "rows": [
+    {
+      "query_id": "duplicate-payment",
+      "expect_rejection": false,
+      "rejected": false,
+      "returned": [
+        {
+          "document": "duplicate-payment-procedure.md",
+          "section": "What not to do"
+        },
+        {
+          "document": "customer-support-faqs.md",
+          "section": "Was I charged twice?"
+        },
+        {
+          "document": "duplicate-payment-procedure.md",
+          "section": "Refund of the extra charge"
+        },
+        {
+          "document": "duplicate-payment-procedure.md",
+          "section": "How to verify the duplicate charge"
+        }
+      ],
+      "first_relevant_rank": 2,
+      "hits_in_top_4": 3,
+      "precision_at_4": 0.75,
+      "recall_at_4": 0.75
+    },
+    {
+      "query_id": "refund",
+      "expect_rejection": false,
+      "rejected": false,
+      "returned": [
+        {
+          "document": "refund-policy.md",
+          "section": "Non-refundable goods"
+        },
+        {
+          "document": "refund-policy.md",
+          "section": "Eligible refund reasons"
+        },
+        {
+          "document": "refund-policy.md",
+          "section": "Overview"
+        },
+        {
+          "document": "refund-policy.md",
+          "section": "Eligibility window"
+        }
+      ],
+      "first_relevant_rank": 1,
+      "hits_in_top_4": 3,
+      "precision_at_4": 0.75,
+      "recall_at_4": 0.6
+    },
+    {
+      "query_id": "cancellation",
+      "expect_rejection": false,
+      "rejected": false,
+      "returned": [
+        {
+          "document": "customer-support-faqs.md",
+          "section": "Can I cancel my order?"
+        },
+        {
+          "document": "order-cancellation-policy.md",
+          "section": "When cancellation is allowed"
+        },
+        {
+          "document": "order-cancellation-policy.md",
+          "section": "How to handle the request"
+        },
+        {
+          "document": "order-cancellation-policy.md",
+          "section": "When cancellation is not allowed"
+        }
+      ],
+      "first_relevant_rank": 1,
+      "hits_in_top_4": 4,
+      "precision_at_4": 1.0,
+      "recall_at_4": 1.0
+    },
+    {
+      "query_id": "delayed-delivery",
+      "expect_rejection": false,
+      "rejected": false,
+      "returned": [
+        {
+          "document": "customer-support-faqs.md",
+          "section": "Where is my package and why is it late?"
+        },
+        {
+          "document": "delivery-and-delayed-shipment-policy.md",
+          "section": "Delayed delivery"
+        },
+        {
+          "document": "delivery-and-delayed-shipment-policy.md",
+          "section": "Long delay and missing delivery"
+        },
+        {
+          "document": "delivery-and-delayed-shipment-policy.md",
+          "section": "What support may say"
+        }
+      ],
+      "first_relevant_rank": 1,
+      "hits_in_top_4": 3,
+      "precision_at_4": 0.75,
+      "recall_at_4": 0.75
+    },
+    {
+      "query_id": "irrelevant",
+      "expect_rejection": true,
+      "rejected": true,
+      "returned": [],
+      "first_relevant_rank": null,
+      "hits_in_top_4": 0,
+      "precision_at_4": null,
+      "recall_at_4": null
+    }
+  ]
+}

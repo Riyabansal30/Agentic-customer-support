@@ -1,0 +1,6 @@
+actual,payments,orders,delivery,refunds,unclassified
+payments,4,0,0,0,0
+orders,0,3,0,0,0
+delivery,0,0,3,0,0
+refunds,0,0,0,3,0
+unclassified,0,0,0,0,3
