@@ -126,6 +126,7 @@ The action runner proposes, in short:
 
 - `refund_extra_charge` for a duplicate payment when an extra succeeded charge is still refundable. Only the extra amount is proposed.
 - `cancel_order` for a cancellation of an unpaid pending or confirmed order.
+- `cancel_order_and_refund` for a pending or confirmed order with exactly one succeeded payment for the full order amount. Shipped orders, duplicate payments, amount mismatches, and existing refunds are not executed.
 - `explain_failed_payment` for a failed payment.
 - `decline_refund` when a return is outside the 30-day window after the recorded delivery date, or the item is on the non-refundable list. A missing delivery date asks for more information. A refund-status question is answered from stored refund rows.
 - `escalate_for_review` when the ticket text mentions fraud, a chargeback, or legal action.

@@ -150,6 +150,7 @@ _POLICY_TERMS = {
     "offer_delay_options": ("delay",),
     "escalate_for_review": ("escalat",),
     "cancel_order": ("cancel",),
+    "cancel_order_and_refund": ("cancel", "refund"),
 }
 
 
@@ -303,6 +304,13 @@ def apply_proposal(report: dict, proposal: dict, policies: list[dict], evidence:
             if item["chunk_id"] not in cited:
                 references.append(_policy_dump(item))
         updated["policy_references"] = references
+    previous = updated.get("recommended_action")
+    if action == "cancel_order_and_refund" and previous != action:
+        updated["explanation"] = (
+            "The stored records show one succeeded payment for the full order amount "
+            "on an order that has not shipped. cancel_order_and_refund is the action proposed for approval. "
+            + (updated.get("explanation") or "")
+        ).strip()
     updated["recommended_action"] = action
     updated["action_parameters"] = parameters
     updated["approval_required"] = True

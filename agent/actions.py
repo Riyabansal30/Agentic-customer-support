@@ -25,6 +25,7 @@ from app.models.enums import (
 
 REFUND = "refund_extra_charge"
 CANCEL = "cancel_order"
+CANCEL_AND_REFUND = "cancel_order_and_refund"
 ESCALATE = "escalate_for_review"
 CUSTOMER_ACTIONS = {
     "decline_refund",
@@ -69,10 +70,15 @@ def build_proposal(evidence: dict, report: dict | None) -> dict:
 
     refund = _refund_parameters(evidence)
     cancel = _cancel_parameters(evidence)
+    paid_cancel = _paid_cancel_parameters(evidence)
     if issue == "duplicate_payment" and refund is not None:
         return {"action": REFUND, "parameters": refund}
     if issue == "cancellation_request" and cancel is not None:
         return {"action": CANCEL, "parameters": cancel}
+    if issue == "cancellation_request" and paid_cancel is not None:
+        return {"action": CANCEL_AND_REFUND, "parameters": paid_cancel}
+    if issue == "cancellation_request":
+        return _ask(ticket, _cancellation_block_reason(evidence))
     if issue == "failed_payment":
         return {"action": "explain_failed_payment", "parameters": _message(ticket, "explain_failed_payment")}
     if issue == "refund_eligibility":
@@ -193,6 +199,8 @@ def verify_recorded_outcome(state: dict, outcome: dict) -> bool:
         if action == CANCEL:
             order = session.get(Order, int(outcome["order_id"]))
             return order is not None and order.order_status == OrderStatus.CANCELLED
+        if action == CANCEL_AND_REFUND:
+            return _cancel_refund_visible(session, outcome)
         if action == ESCALATE:
             return True
         return bool(outcome.get("message"))
@@ -236,6 +244,8 @@ def _execute(session: Session, state: dict) -> dict:
         return _refund(session, ticket_id, approval_id, parameters, state.get("policies") or [])
     if action == CANCEL:
         return _cancel(session, ticket_id, approval_id, parameters, state.get("policies") or [])
+    if action == CANCEL_AND_REFUND:
+        return _cancel_and_refund(session, ticket_id, approval_id, parameters, state.get("policies") or [])
     if action == ESCALATE:
         return _record_only(
             session,
@@ -351,6 +361,69 @@ def _cancel(session: Session, ticket_id: int, approval_id: int, parameters: dict
     }
 
 
+def _cancel_and_refund(
+    session: Session, ticket_id: int, approval_id: int, parameters: dict, policies: list
+) -> dict:
+    if not _policy_mentions(policies, "cancel") or not _policy_mentions(policies, "refund"):
+        return _failed(
+            "No retrieved policy excerpt permits this cancellation and refund.",
+            retryable=False,
+        )
+    order_id = int(parameters["order_id"])
+    payment_id = int(parameters["payment_id"])
+    amount = money(parameters["amount"])
+    expected = str(parameters["expected_status"])
+    if amount <= 0:
+        return _failed("The refund amount must be greater than zero.", retryable=False)
+
+    order = session.scalar(select(Order).where(Order.order_id == order_id).with_for_update())
+    payments = session.scalars(
+        select(Payment).where(Payment.order_id == order_id).with_for_update()
+    ).all()
+    if order is None:
+        return _failed("The approved order was not found.", retryable=False)
+    if order.order_status.value != expected or order.order_status not in {
+        OrderStatus.PENDING,
+        OrderStatus.CONFIRMED,
+    }:
+        return _failed("The order is no longer eligible for cancellation.", retryable=False)
+    succeeded = [row for row in payments if row.payment_status == PaymentStatus.SUCCEEDED]
+    payment = next((row for row in succeeded if row.payment_id == payment_id), None)
+    if len(succeeded) != 1 or payment is None:
+        return _failed("The order does not have exactly one succeeded payment.", retryable=False)
+    if money(payment.amount) != amount or money(order.order_amount) != amount:
+        return _failed("The payment amount does not match the approved order refund.", retryable=False)
+    refund_rows = session.scalars(
+        select(Refund).where(Refund.payment_id == payment_id).with_for_update()
+    ).all()
+    if any(row.refund_status != RefundStatus.FAILED for row in refund_rows):
+        return _failed("A refund already exists for this payment.", retryable=False)
+
+    log = _pending_log(session, ticket_id, approval_id, CANCEL_AND_REFUND)
+    refund = Refund(payment_id=payment_id, amount=amount, refund_status=RefundStatus.PROCESSED)
+    session.add(refund)
+    session.flush()
+    refunded = _refunded_total(refund_rows + [refund], payment_id)
+    if refunded != amount:
+        raise RuntimeError("The cancellation refund does not match the payment.")
+    payment.payment_status = PaymentStatus.REFUNDED
+    order.order_status = OrderStatus.CANCELLED
+    session.flush()
+    log.execution_status = ActionExecutionStatus.SUCCEEDED
+    return {
+        "status": "resolved",
+        "verified": False,
+        "executed": True,
+        "retryable": False,
+        "action": CANCEL_AND_REFUND,
+        "detail": f"Order {order_id} cancelled and refund {refund.refund_id} recorded.",
+        "refund_id": refund.refund_id,
+        "payment_id": payment_id,
+        "order_id": order_id,
+        "amount": format(amount, "f"),
+    }
+
+
 def _record_only(
     session: Session,
     ticket_id: int,
@@ -410,6 +483,22 @@ def _success_from_log(session: Session, log: ActionLog, parameters: dict) -> dic
         outcome["refund_id"] = refund.refund_id
         outcome["payment_id"] = refund.payment_id
         outcome["amount"] = format(refund.amount, "f")
+    elif action == CANCEL_AND_REFUND:
+        refund = session.scalar(
+            select(Refund)
+            .where(
+                Refund.payment_id == int(parameters["payment_id"]),
+                Refund.amount == money(parameters["amount"]),
+                Refund.refund_status == RefundStatus.PROCESSED,
+            )
+            .order_by(Refund.refund_id.desc())
+        )
+        if refund is None:
+            return _failed("The earlier cancellation refund could not be verified.", retryable=False)
+        outcome["refund_id"] = refund.refund_id
+        outcome["payment_id"] = refund.payment_id
+        outcome["order_id"] = int(parameters["order_id"])
+        outcome["amount"] = format(refund.amount, "f")
     elif action == CANCEL:
         outcome["order_id"] = int(parameters["order_id"])
     elif action in CUSTOMER_ACTIONS:
@@ -449,6 +538,28 @@ def _refund_visible(session: Session, outcome: dict) -> bool:
         session.scalars(select(Refund).where(Refund.payment_id == payment.payment_id)).all(),
         payment.payment_id,
     ) <= payment.amount
+
+
+def _cancel_refund_visible(session: Session, outcome: dict) -> bool:
+    order = session.get(Order, int(outcome.get("order_id") or 0))
+    payment = session.get(Payment, int(outcome.get("payment_id") or 0))
+    refund = session.get(Refund, int(outcome.get("refund_id") or 0))
+    if order is None or payment is None or refund is None:
+        return False
+    if order.order_status != OrderStatus.CANCELLED or payment.payment_status != PaymentStatus.REFUNDED:
+        return False
+    if refund.payment_id != payment.payment_id or refund.refund_status != RefundStatus.PROCESSED:
+        return False
+    if format(refund.amount, "f") != outcome.get("amount"):
+        return False
+    if money(refund.amount) != money(payment.amount) or money(payment.amount) != money(order.order_amount):
+        return False
+    active = [
+        row
+        for row in session.scalars(select(Refund).where(Refund.payment_id == payment.payment_id)).all()
+        if row.refund_status != RefundStatus.FAILED
+    ]
+    return len(active) == 1
 
 
 def eligible_duplicate_refund(order_amount: Decimal, payments: list, refunds: list) -> dict | None:
@@ -495,6 +606,69 @@ def _cancel_parameters(evidence: dict) -> dict | None:
     ):
         return None
     return {"order_id": order["order_id"], "expected_status": order["order_status"]}
+
+
+def _paid_cancel_parameters(evidence: dict) -> dict | None:
+    """Full refund of one succeeded payment on an order that has not shipped."""
+    order = evidence.get("order") or {}
+    if not order or order.get("withheld") or order.get("order_id") is None or order.get("order_amount") is None:
+        return None
+    if order.get("order_status") not in {"pending", "confirmed"}:
+        return None
+    blocking = {
+        "order_customer_mismatch",
+        "duplicate_succeeded_payments",
+        "refund_exceeds_payment",
+        "refund_on_failed_payment",
+    }
+    if any(item.get("code") in blocking for item in evidence.get("conflicts") or []):
+        return None
+    succeeded = [
+        row for row in evidence.get("payments") or [] if row.get("payment_status") == "succeeded"
+    ]
+    if len(succeeded) != 1:
+        return None
+    payment = succeeded[0]
+    if payment.get("payment_id") is None or money(payment.get("amount")) != money(order["order_amount"]):
+        return None
+    for refund in evidence.get("refunds") or []:
+        if refund.get("payment_id") == payment["payment_id"] and refund.get("refund_status") != "failed":
+            return None
+    return {
+        "order_id": order["order_id"],
+        "payment_id": payment["payment_id"],
+        "amount": format(money(order["order_amount"]), "f"),
+        "expected_status": order["order_status"],
+    }
+
+
+def _cancellation_block_reason(evidence: dict) -> str:
+    order = evidence.get("order") or {}
+    if not order or order.get("withheld") or order.get("order_id") is None:
+        return "The order is not available, so the cancellation cannot be checked."
+    if order.get("order_status") not in {"pending", "confirmed"}:
+        return "The order is not pending or confirmed, so it cannot be cancelled."
+    payments = evidence.get("payments") or []
+    if not payments:
+        return "The order has no payment records, so the cancellation cannot be checked."
+    succeeded = [row for row in payments if row.get("payment_status") == "succeeded"]
+    if len(succeeded) > 1:
+        return "The order has more than one succeeded payment, so the cancellation refund is not determined."
+    if len(succeeded) != 1:
+        return "The cancellation cannot be determined from the stored records."
+    if (
+        order.get("order_amount") is None
+        or money(succeeded[0].get("amount")) != money(order["order_amount"])
+    ):
+        return "The succeeded payment amount does not match the order amount."
+    if any(
+        refund.get("payment_id") == succeeded[0].get("payment_id") and refund.get("refund_status") != "failed"
+        for refund in evidence.get("refunds") or []
+    ):
+        return "A refund record already exists for the succeeded payment."
+    if evidence.get("conflicts"):
+        return "The payment records conflict, so the cancellation refund is not determined."
+    return "The cancellation cannot be determined from the stored records."
 
 
 _RETURN_WINDOW_DAYS = 30

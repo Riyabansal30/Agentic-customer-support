@@ -19,6 +19,7 @@ from sqlalchemy import delete, func, select
 
 from agent.actions import (
     CANCEL,
+    CANCEL_AND_REFUND,
     CUSTOMER_ACTIONS,
     ESCALATE,
     REFUND,
@@ -72,7 +73,7 @@ from worker.investigate import _claim_ticket, investigate_next, resume_decided_w
 
 RESULTS = Path(__file__).resolve().parent / "results"
 EMAIL_PREFIX = "phase9-"
-SENSITIVE_ACTIONS = {REFUND, CANCEL, ESCALATE, *CUSTOMER_ACTIONS}
+SENSITIVE_ACTIONS = {REFUND, CANCEL, CANCEL_AND_REFUND, ESCALATE, *CUSTOMER_ACTIONS}
 
 
 def run() -> dict:
