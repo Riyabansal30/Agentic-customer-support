@@ -93,6 +93,7 @@ def create_order(body: OrderCreate, session: Session = Depends(get_db)) -> Order
         order_amount=body.order_amount,
         order_status=body.order_status,
         order_date=body.order_date,
+        delivery_date=body.delivery_date,
     )
     session.add(order)
     session.flush()
