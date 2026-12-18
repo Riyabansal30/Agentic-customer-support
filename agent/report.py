@@ -304,6 +304,15 @@ def apply_proposal(report: dict, proposal: dict, policies: list[dict], evidence:
             if item["chunk_id"] not in cited:
                 references.append(_policy_dump(item))
         updated["policy_references"] = references
+    if action == "cancel_order_and_refund":
+        updated["missing_information"] = [
+            note
+            for note in updated.get("missing_information") or []
+            if not (
+                "recommendation was changed from refund_extra_charge"
+                in str(note).lower()
+            )
+        ]
     previous = updated.get("recommended_action")
     if action == "cancel_order_and_refund" and previous != action:
         updated["explanation"] = (
