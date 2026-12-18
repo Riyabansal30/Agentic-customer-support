@@ -75,8 +75,10 @@ def build_proposal(evidence: dict, report: dict | None) -> dict:
         return {"action": CANCEL, "parameters": cancel}
     if issue == "failed_payment":
         return {"action": "explain_failed_payment", "parameters": _message(ticket, "explain_failed_payment")}
-    if issue in {"refund_eligibility", "refund_status"}:
-        return {"action": "decline_refund", "parameters": _message(ticket, "decline_refund")}
+    if issue == "refund_eligibility":
+        return _return_refund_proposal(evidence)
+    if issue == "refund_status":
+        return _refund_status_proposal(evidence)
     if recommended == REFUND and refund is not None:
         return {"action": REFUND, "parameters": refund}
     if recommended == ESCALATE:
@@ -493,6 +495,120 @@ def _cancel_parameters(evidence: dict) -> dict | None:
     ):
         return None
     return {"order_id": order["order_id"], "expected_status": order["order_status"]}
+
+
+_RETURN_WINDOW_DAYS = 30
+_NON_REFUNDABLE_PHRASES = (
+    "gift card",
+    "store credit",
+    "final sale",
+    "perishable",
+    "groceries",
+    "grocery",
+    "flowers",
+)
+
+
+def _return_refund_proposal(evidence: dict) -> dict:
+    """Judge a return refund from stored dates. This never calls the duplicate-charge refund."""
+    ticket = evidence.get("ticket") or {}
+    order = evidence.get("order") or {}
+    if not order or order.get("withheld") or order.get("order_id") is None:
+        return _ask(ticket, "No linked order is available, so return eligibility cannot be decided.")
+    delivered = _as_utc(order.get("delivery_date"))
+    if delivered is None:
+        return _ask(
+            ticket,
+            "The order has no recorded delivery date, so the 30-day return window cannot be calculated.",
+        )
+    requested = _as_utc(ticket.get("created_at"))
+    if requested is None:
+        return _ask(ticket, "The ticket has no request timestamp, so the return window cannot be calculated.")
+    elapsed = (requested.date() - delivered.date()).days
+    if elapsed < 0:
+        return _ask(
+            ticket,
+            "The request timestamp is before the recorded delivery date, so eligibility is not established.",
+        )
+    description = (ticket.get("issue_description") or "").casefold()
+    if any(phrase in description for phrase in _NON_REFUNDABLE_PHRASES):
+        return _decline(ticket, "The request names a non-refundable item in the Harbor & Co. refund policy.")
+    if elapsed > _RETURN_WINDOW_DAYS:
+        return _decline(
+            ticket,
+            f"The request is {elapsed} days after the recorded delivery date, outside the 30-day return window.",
+        )
+    payments = evidence.get("payments") or []
+    if not payments:
+        return _ask(ticket, "The order has no payment records, so a return refund cannot be checked.")
+    if not any(row.get("payment_status") == "succeeded" for row in payments):
+        return _decline(ticket, "The order has no succeeded payment, so there is no captured amount to refund.")
+    blocking = {"order_customer_mismatch", "refund_exceeds_payment", "refund_on_failed_payment"}
+    if any(item.get("code") in blocking for item in evidence.get("conflicts") or []):
+        return _ask(ticket, "The payment records conflict, so refund eligibility is not established.")
+    return _ask(
+        ticket,
+        "The request is inside the 30-day window after the recorded delivery date. "
+        "Item condition is not stored, so this does not approve or execute a return refund.",
+    )
+
+
+def _refund_status_proposal(evidence: dict) -> dict:
+    """Answer from stored refund rows. A missing row is not treated as a denied refund."""
+    ticket = evidence.get("ticket") or {}
+    order = evidence.get("order") or {}
+    if not order or order.get("withheld"):
+        return _ask(ticket, "The order is not available, so the refund status cannot be read from records.")
+    described = []
+    for row in evidence.get("refunds") or []:
+        refund_id = row.get("refund_id")
+        status = row.get("refund_status")
+        if refund_id is None or not status:
+            continue
+        described.append(f"refund {refund_id} is {status}")
+    if not described:
+        return _ask(
+            ticket,
+            "No complete refund record is linked to this order, so the status cannot be answered from stored refunds.",
+        )
+    return {
+        "action": "no_action",
+        "parameters": _notice(
+            ticket,
+            "Stored refund records: " + "; ".join(described) + ". No new refund is proposed.",
+        ),
+    }
+
+
+def _ask(ticket: dict, detail: str) -> dict:
+    return {"action": "request_more_information", "parameters": _notice(ticket, detail)}
+
+
+def _decline(ticket: dict, detail: str) -> dict:
+    return {"action": "decline_refund", "parameters": _notice(ticket, detail)}
+
+
+def _notice(ticket: dict, detail: str) -> dict:
+    ticket_id = ticket.get("ticket_id")
+    return {
+        "message": (
+            f"Ticket {ticket_id}: {detail} "
+            "This response is recorded internally and is not sent externally. "
+            "It does not mean a refund has been processed."
+        )
+    }
+
+
+def _as_utc(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(timezone.utc)
 
 
 def _message(ticket: dict, action: str) -> dict:

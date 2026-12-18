@@ -123,6 +123,11 @@ def test_basic_crud_rolls_back_on_neon():
                 "Neon is reachable, but the initial migration has not been applied. "
                 "CRUD was not run and no data was written."
             )
+        if not _column_exists(session, "orders", "delivery_date"):
+            pytest.skip(
+                "The delivery_date migration has not been applied. "
+                "CRUD was not run and no data was written."
+            )
         customer = Customer(name="Phase One Customer", email="phase1-crud@example.com")
         session.add(customer)
         session.flush()
@@ -172,6 +177,19 @@ def test_basic_crud_rolls_back_on_neon():
         if transaction.is_active:
             transaction.rollback()
         connection.close()
+
+
+def _column_exists(session: Session, table_name: str, column_name: str) -> bool:
+    return bool(
+        session.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = :table_name "
+                "AND column_name = :column_name"
+            ),
+            {"table_name": table_name, "column_name": column_name},
+        ).scalar()
+    )
 
 
 def _table_exists(session: Session, table_name: str) -> bool:

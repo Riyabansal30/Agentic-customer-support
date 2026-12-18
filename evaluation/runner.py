@@ -862,7 +862,7 @@ def _report(payload: dict) -> str:
             "- Action match uses only cases that have one expected action. Other proposals are listed separately and are not counted as misses.",
             "- Root-cause keyword overlap is a rough model-judged check. It is separate from the deterministic citation and schema checks.",
             "- A failed investigation is retried by opening a new investigation row. The retry metric checks that this claim selects the retry ticket.",
-            "- Refund questions are proposed as `decline_refund` by the current action rules, including when a person might later allow a refund. The score records that rule.",
+            "- A return refund is declined only when stored evidence shows it is outside policy. A missing delivery date asks for more information.",
             "- There is no delivery-proof table. A missing-package case can only be checked against the order and payment rows.",
             "- Queue latency is the time to classify and schedule inside this process. It is not the worker's poll wait.",
             "- The running worker was paused for the run and resumed afterward unless it was already paused.",
