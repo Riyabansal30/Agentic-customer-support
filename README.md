@@ -68,7 +68,7 @@ PyTorch is installed from the CPU wheel. It is not listed in `requirements.txt`,
 
 ## 5. Supported ticket categories
 
-The worker classifies a ticket with phrase rules. The first matching category wins. If the text matches more than one category, or none, the ticket is escalated and is not investigated.
+The worker classifies a ticket with phrase rules. The first matching category wins. If the text matches more than one category, or none, the ticket is marked unclassified and routed through investigation for human-approved escalation.
 
 | Category | Issue types |
 | --- | --- |
@@ -87,7 +87,7 @@ On each poll the worker:
 
 1. Skips the loop while `data/worker_control.json` says paused.
 2. Schedules any ticket left in `classified`.
-3. Classifies the oldest `new` ticket and schedules it when the rules match one category. An unmatched ticket becomes `escalated`.
+3. Classifies the oldest `new` ticket and schedules it for investigation, including unmatched or ambiguous tickets marked as unclassified.
 4. Resumes one workflow whose approval is already decided.
 5. Claims one `scheduled` or `retry_scheduled` ticket in priority order (`critical`, `high`, `medium`, `low`, then oldest), using `FOR UPDATE SKIP LOCKED`.
 
