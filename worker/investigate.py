@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from agent.graph import InvestigationFailure, advance_workflow
 from agent.runtime import claim_execution
 from app.config import get_settings
 from app.database import redact_secrets, session_scope
@@ -47,6 +46,8 @@ def investigate_next() -> bool:
     if claimed is None:
         return False
     ticket_id, investigation_id = claimed
+    from agent.graph import InvestigationFailure, advance_workflow
+
     try:
         outcome = advance_workflow(ticket_id, investigation_id, resume=False)
     except InvestigationFailure as exc:
@@ -72,6 +73,8 @@ def resume_decided_workflows() -> bool:
     if claimed is None:
         return False
     ticket_id, investigation_id = claimed
+    from agent.graph import InvestigationFailure, advance_workflow
+
     try:
         outcome = advance_workflow(ticket_id, investigation_id, resume=True)
     except InvestigationFailure as exc:

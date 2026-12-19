@@ -27,7 +27,6 @@ from agent.report import (
 from agent.runtime import mark_paused, persist_terminal
 from app.config import get_settings
 from app.database import redact_secrets, session_scope
-from rag.retrieve import retrieve
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +104,8 @@ def retrieve_policies(state: InvestigationState) -> InvestigationState:
         if part
     )
     try:
+        from rag.retrieve import retrieve
+
         result = retrieve(query, top_k=4)
     except Exception as exc:
         return {

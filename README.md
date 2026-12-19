@@ -60,11 +60,11 @@ Pause and resume of the worker is a row in the `worker_control` table. The API a
 - Neon PostgreSQL, with Psycopg
 - LangGraph and `langgraph-checkpoint-postgres`
 - Gemini through `langchain-google-genai`, model `gemini-3.5-flash-lite`
-- ChromaDB and Sentence Transformers (`all-MiniLM-L6-v2`)
+- ChromaDB and ONNX Runtime (`all-MiniLM-L6-v2`)
 - Streamlit
 - Pytest
 
-PyTorch is installed from the CPU wheel. It is not listed in `requirements.txt`, so a CUDA wheel is not pulled in by accident. Docker installs that CPU wheel before the requirements file.
+Policy embeddings use the official ONNX export of `all-MiniLM-L6-v2`. The API process does not load that model until a workflow actually retrieves policy text.
 
 ## 5. Supported ticket categories
 
@@ -272,7 +272,6 @@ Python 3.12 is required.
 python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python.exe -m pip install --upgrade-strategy only-if-needed -r requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 ```
@@ -321,7 +320,7 @@ docker compose up -d
 docker compose ps
 ```
 
-Startup order is the API, then the worker and the dashboard after `GET /health` succeeds. The first build downloads the CPU PyTorch wheel, the Python dependencies, and the embedding model. Later builds use the Docker cache.
+Startup order is the API, then the worker and the dashboard after `GET /health` succeeds. The first build downloads the Python dependencies and the ONNX embedding model. Later builds use the Docker cache.
 
 Useful checks:
 
@@ -369,6 +368,6 @@ Gemini is called once per new investigation, and the report step can regenerate 
 - The Chroma index is local. Rebuilding it is a manual or image-build step, not a live document editor.
 - `WORKER_CONCURRENCY` above 1 is unsupported because the checkpointer connection is per process.
 - Docker binds services to localhost. A public deployment would need an approved host, TLS, and a secret store. This project does not add Kubernetes, Redis, or Kafka.
-- The image is large because it includes CPU PyTorch, Sentence Transformers, and ChromaDB.
+- The image still includes ChromaDB and the ONNX MiniLM model. Runtime memory has not been measured on Render.
 
 Git ignores `.venv/`, `.env`, and `data/`. OneDrive may still sync those folders. Exclude them from OneDrive sync on this machine.

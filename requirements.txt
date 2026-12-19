@@ -12,7 +12,9 @@ langgraph-checkpoint-postgres==3.3.0
 langchain-google-genai==4.2.1
 
 chromadb==1.5.9
-sentence-transformers==6.3.0
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface-hub==2.7.0
 
 APScheduler==3.11.3
 streamlit==1.68.0

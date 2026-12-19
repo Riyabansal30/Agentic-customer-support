@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from agent.actions import ApprovalServiceError, record_decision
 from agent.report import parse_case_report
-from agent.graph import advance_workflow
 from agent.runtime import claim_execution
 from app.database import get_db, redact_secrets, session_scope
 from app.models import Approval, Investigation, Ticket
@@ -106,6 +105,8 @@ def _decide(
     try:
         claimed = claim_execution(recorded["ticket_id"])
         if claimed is not None:
+            from agent.graph import advance_workflow
+
             advance_workflow(claimed[0], claimed[1], resume=True)
             resumed = True
     except Exception as exc:
