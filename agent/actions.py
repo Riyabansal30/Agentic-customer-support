@@ -67,6 +67,8 @@ def build_proposal(evidence: dict, report: dict | None) -> dict:
     )
     if fraud:
         return {"action": ESCALATE, "parameters": _reason(ticket)}
+    if issue == "unclassified" or ("category" in ticket and not ticket.get("category")):
+        return {"action": ESCALATE, "parameters": _reason(ticket)}
 
     refund = _refund_parameters(evidence)
     cancel = _cancel_parameters(evidence)

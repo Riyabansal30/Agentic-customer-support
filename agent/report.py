@@ -281,8 +281,13 @@ def apply_proposal(report: dict, proposal: dict, policies: list[dict], evidence:
     action = proposal["action"]
     parameters = dict(proposal["parameters"])
     matched = _matching_policies(action, policies)
-    if action in _POLICY_TERMS and not matched:
-        ticket_id = (evidence.get("ticket") or {}).get("ticket_id")
+    ticket = evidence.get("ticket") or {}
+    unclassified = ticket.get("issue_type") == "unclassified" or (
+        "category" in ticket and not ticket.get("category")
+    )
+    keep_unclassified_escalation = unclassified and action == "escalate_for_review"
+    if action in _POLICY_TERMS and not matched and not keep_unclassified_escalation:
+        ticket_id = ticket.get("ticket_id")
         action = RecommendedAction.REQUEST_MORE_INFORMATION.value
         parameters = {
             "message": (
