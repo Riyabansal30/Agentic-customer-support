@@ -28,17 +28,17 @@ def worker_loop(stop: threading.Event) -> None:
     failures = 0
     announced_pause = False
     while not stop.is_set():
-        if is_paused():
-            if not announced_pause:
-                logger.info("Autonomous processing is paused.")
-                announced_pause = True
-            stop.wait(poll_interval)
-            continue
-        if announced_pause:
-            logger.info("Autonomous processing resumed.")
-            announced_pause = False
         processed = 0
         try:
+            if is_paused():
+                if not announced_pause:
+                    logger.info("Autonomous processing is paused.")
+                    announced_pause = True
+                stop.wait(poll_interval)
+                continue
+            if announced_pause:
+                logger.info("Autonomous processing resumed.")
+                announced_pause = False
             while processed < batch_size and not stop.is_set() and not is_paused():
                 # Tickets left classified by a crash are claimed before any new ticket.
                 if schedule_next_classified() is not None:

@@ -10,6 +10,7 @@ from app.models.entities import (
     Payment,
     Refund,
     Ticket,
+    WorkerControl,
 )
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "Payment",
     "Refund",
     "Ticket",
+    "WorkerControl",
 ]

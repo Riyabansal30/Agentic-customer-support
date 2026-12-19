@@ -5,12 +5,14 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
     Identity,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -237,3 +239,16 @@ class Investigation(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     ticket: Mapped[Ticket] = relationship(back_populates="investigations")
+
+
+class WorkerControl(Base):
+    """One shared pause flag for the API, the worker CLI, and the worker loop."""
+
+    __tablename__ = "worker_control"
+    __table_args__ = (CheckConstraint("control_id = 1", name="worker_control_singleton"),)
+
+    control_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

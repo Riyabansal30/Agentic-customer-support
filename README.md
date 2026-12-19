@@ -32,7 +32,7 @@ flowchart LR
     subgraph state [State]
         Neon[(Neon PostgreSQL)]
         Chroma[(ChromaDB on a shared volume)]
-        Control[worker_control.json]
+        Control[(worker_control table)]
     end
     Gemini[Gemini]
 
@@ -50,7 +50,7 @@ flowchart LR
 
 The API and the worker use the pooled Neon URL for ordinary queries. Alembic and the LangGraph checkpointer use the direct, non-pooler URL, because the checkpointer keeps a session and a schema search path. The Neon pooler does not preserve that session state. Checkpoint tables live in the `langgraph` schema and are separate from the business tables.
 
-Pause and resume of the worker is a local file, `data/worker_control.json`. In Docker, the API and the worker mount the same volume at `/app/data`, so the dashboard pause button and the worker see the same file. A missing file means processing is running.
+Pause and resume of the worker is a row in the `worker_control` table. The API and the worker both read and write that Neon row, so separate services see the same state. A missing row means processing is running. The worker rechecks the flag on its poll interval.
 
 ## 4. Technology stack
 
@@ -85,7 +85,7 @@ Ticket statuses are `new`, `classified`, `scheduled`, `investigating`, `investig
 
 On each poll the worker:
 
-1. Skips the loop while `data/worker_control.json` says paused.
+1. Skips the loop while the `worker_control` row says paused.
 2. Schedules any ticket left in `classified`.
 3. Classifies the oldest `new` ticket and schedules it for investigation, including unmatched or ambiguous tickets marked as unclassified.
 4. Resumes one workflow whose approval is already decided.
@@ -148,6 +148,7 @@ Business tables, created by Alembic revision `20261216_0001`:
 | `investigations` | Workflow status and the structured report |
 | `approvals` | Proposed action, parameters, and the reviewer decision |
 | `action_logs` | One execution record per approval |
+| `worker_control` | Shared pause flag for the API and the worker |
 
 The `langgraph` schema holds checkpoint tables created by the checkpointer. They are not part of the business migration.
 
@@ -219,7 +220,7 @@ Sections:
 - Activity: stored records. It is not a separate status-history table.
 - Reports: one ticket's structured report.
 - Evaluation: reads `evaluation/results/summary.json`. Refreshing the page does not call Gemini.
-- Controls: pause and resume, using the same file as `python -m worker pause`.
+- Controls: pause and resume, using the same database flag as `python -m worker pause`.
 
 ## 13. Evaluation methodology and results
 
@@ -331,7 +332,7 @@ docker compose exec api python -m rag query "I was charged twice for the same or
 docker compose stop
 ```
 
-`docker compose stop` sends SIGTERM. The worker is given 40 seconds to finish its current ticket. `docker compose down` removes the containers and leaves the named volume `support-data` in place, so the Chroma index and the pause file survive. `docker compose down -v` deletes that volume. The next start copies the seed index again.
+`docker compose stop` sends SIGTERM. The worker is given 40 seconds to finish its current ticket. `docker compose down` removes the containers and leaves the named volume `support-data` in place, so the Chroma index survives. Pause state is stored in PostgreSQL. `docker compose down -v` deletes that volume. The next start copies the seed index again.
 
 Apply a new Alembic revision with `docker compose run --rm --no-deps api python -m alembic upgrade head`. Do not point that command at the pooled URL.
 

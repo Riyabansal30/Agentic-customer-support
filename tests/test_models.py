@@ -28,6 +28,7 @@ from app.models import (
     Payment,
     Refund,
     Ticket,
+    WorkerControl,
 )
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
 
@@ -41,6 +42,7 @@ EXPECTED_TABLES = {
     "approvals",
     "action_logs",
     "investigations",
+    "worker_control",
 }
 
 
@@ -48,6 +50,7 @@ def test_models_import_and_register_tables():
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     assert Customer.__tablename__ == "customers"
     assert Ticket.__tablename__ == "tickets"
+    assert WorkerControl.__tablename__ == "worker_control"
 
 
 def test_foreign_keys_link_commerce_and_workflow_records():

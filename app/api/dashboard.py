@@ -151,7 +151,7 @@ def resume_worker() -> WorkerState:
 
 
 def _worker_state() -> WorkerState:
-    paused = is_paused()
+    paused = is_paused(fresh=True)
     return WorkerState(paused=paused, state="paused" if paused else "running")
 
 
