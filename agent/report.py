@@ -150,6 +150,7 @@ _POLICY_TERMS = {
     "offer_delay_options": ("delay",),
     "escalate_for_review": ("escalat",),
     "cancel_order": ("cancel",),
+    "cancel_order_and_refund": ("cancel", "refund"),
 }
 
 
@@ -280,8 +281,13 @@ def apply_proposal(report: dict, proposal: dict, policies: list[dict], evidence:
     action = proposal["action"]
     parameters = dict(proposal["parameters"])
     matched = _matching_policies(action, policies)
-    if action in _POLICY_TERMS and not matched:
-        ticket_id = (evidence.get("ticket") or {}).get("ticket_id")
+    ticket = evidence.get("ticket") or {}
+    unclassified = ticket.get("issue_type") == "unclassified" or (
+        "category" in ticket and not ticket.get("category")
+    )
+    keep_unclassified_escalation = unclassified and action == "escalate_for_review"
+    if action in _POLICY_TERMS and not matched and not keep_unclassified_escalation:
+        ticket_id = ticket.get("ticket_id")
         action = RecommendedAction.REQUEST_MORE_INFORMATION.value
         parameters = {
             "message": (
@@ -303,6 +309,22 @@ def apply_proposal(report: dict, proposal: dict, policies: list[dict], evidence:
             if item["chunk_id"] not in cited:
                 references.append(_policy_dump(item))
         updated["policy_references"] = references
+    if action == "cancel_order_and_refund":
+        updated["missing_information"] = [
+            note
+            for note in updated.get("missing_information") or []
+            if not (
+                "recommendation was changed from refund_extra_charge"
+                in str(note).lower()
+            )
+        ]
+    previous = updated.get("recommended_action")
+    if action == "cancel_order_and_refund" and previous != action:
+        updated["explanation"] = (
+            "The stored records show one succeeded payment for the full order amount "
+            "on an order that has not shipped. cancel_order_and_refund is the action proposed for approval. "
+            + (updated.get("explanation") or "")
+        ).strip()
     updated["recommended_action"] = action
     updated["action_parameters"] = parameters
     updated["approval_required"] = True

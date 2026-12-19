@@ -58,6 +58,7 @@ class OrderCreate(BaseModel):
     order_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     order_status: OrderStatus
     order_date: datetime
+    delivery_date: datetime | None = None
 
     @field_validator("order_date")
     @classmethod
@@ -83,6 +84,7 @@ class OrderRead(BaseModel):
     order_amount: Decimal
     order_status: OrderStatus
     order_date: datetime
+    delivery_date: datetime | None
     payments: list[PaymentRead] = []
 
 

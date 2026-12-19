@@ -77,6 +77,9 @@ class Order(Base):
     order_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     order_status: Mapped[OrderStatus] = mapped_column(_enum(OrderStatus, "order_status"), nullable=False)
     order_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    delivery_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     customer: Mapped[Customer] = relationship(back_populates="orders")
     payments: Mapped[list["Payment"]] = relationship(back_populates="order")

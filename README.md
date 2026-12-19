@@ -68,7 +68,7 @@ PyTorch is installed from the CPU wheel. It is not listed in `requirements.txt`,
 
 ## 5. Supported ticket categories
 
-The worker classifies a ticket with phrase rules. The first matching category wins. If the text matches more than one category, or none, the ticket is escalated and is not investigated.
+The worker classifies a ticket with phrase rules. The first matching category wins. If the text matches more than one category, or none, the ticket is marked unclassified and routed through investigation for human-approved escalation.
 
 | Category | Issue types |
 | --- | --- |
@@ -87,7 +87,7 @@ On each poll the worker:
 
 1. Skips the loop while `data/worker_control.json` says paused.
 2. Schedules any ticket left in `classified`.
-3. Classifies the oldest `new` ticket and schedules it when the rules match one category. An unmatched ticket becomes `escalated`.
+3. Classifies the oldest `new` ticket and schedules it for investigation, including unmatched or ambiguous tickets marked as unclassified.
 4. Resumes one workflow whose approval is already decided.
 5. Claims one `scheduled` or `retry_scheduled` ticket in priority order (`critical`, `high`, `medium`, `low`, then oldest), using `FOR UPDATE SKIP LOCKED`.
 
@@ -126,8 +126,9 @@ The action runner proposes, in short:
 
 - `refund_extra_charge` for a duplicate payment when an extra succeeded charge is still refundable. Only the extra amount is proposed.
 - `cancel_order` for a cancellation of an unpaid pending or confirmed order.
+- `cancel_order_and_refund` for a pending or confirmed order with exactly one succeeded payment for the full order amount. Shipped orders, duplicate payments, amount mismatches, and existing refunds are not executed.
 - `explain_failed_payment` for a failed payment.
-- `decline_refund` for refund questions, including when a person might later allow a refund.
+- `decline_refund` when a return is outside the 30-day window after the recorded delivery date, or the item is on the non-refundable list. A missing delivery date asks for more information. A refund-status question is answered from stored refund rows.
 - `escalate_for_review` when the ticket text mentions fraud, a chargeback, or legal action.
 - `offer_delay_options`, `request_more_information`, or `no_action` for other cases.
 
@@ -252,7 +253,7 @@ Per-category precision, recall, and F1 were 1.0 for payments (4), orders (3), de
 
 `order-status` did not produce a valid report. The worker left that ticket `retry_scheduled`. That failure is included in the report, citation, pause, and keyword rates. The stored log line for that run did not include the exception text. Later runs log the exception type and a redacted message.
 
-Keyword overlap is a rough check and is separate from the deterministic citation and schema checks. Refund questions are scored as `decline_refund` because that is the current proposer rule. Queue latency in the evaluation is in-process classification time, not the worker's poll wait.
+Keyword overlap is a rough check and is separate from the deterministic citation and schema checks. The published Phase 9 run scored refund questions as `decline_refund` under the old proposer rule. Queue latency in the evaluation is in-process classification time, not the worker's poll wait.
 
 Reproduce the run with:
 
@@ -361,7 +362,7 @@ Gemini is called once per new investigation, and the report step can regenerate 
 
 - Actions are simulated rows. A payment provider and an outbound message channel are future work, and both would still need the same approval gate.
 - The classifier is a phrase list. The evaluation scores show that the synthetic wording hits those phrases.
-- Refund questions are proposed as `decline_refund` even when policy might allow a refund. A person approves the reply.
+- A return inside the 30-day window is not executed as a refund. Item condition is not stored, so the proposal asks for more information and still waits for approval.
 - There is no delivery-proof table, so a missing-package case can only be compared with the order and payment.
 - One investigation in the published evaluation failed and stayed `retry_scheduled`.
 - The Chroma index is local. Rebuilding it is a manual or image-build step, not a live document editor.

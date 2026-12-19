@@ -60,9 +60,15 @@ def classify_next_new() -> IntakeResult | None:
             return None
         classification = classifier.classify(ticket.issue_description)
         if classification is None:
-            ticket.status = TicketStatus.ESCALATED
+            ticket.category = None
+            ticket.issue_type = "unclassified"
+            ticket.priority = assign_priority(
+                issue_type="unclassified",
+                description=ticket.issue_description,
+            )
+            ticket.status = TicketStatus.CLASSIFIED
             logger.info(
-                "ticket %s source %s could not be classified and was parked as escalated",
+                "ticket %s source %s could not be classified and was queued for escalation approval",
                 ticket.ticket_id,
                 ticket.source.value,
             )
@@ -88,16 +94,16 @@ def classify_next_new() -> IntakeResult | None:
 def schedule_next_classified() -> IntakeResult | None:
     """Claim one classified ticket and mark it scheduled.
 
-    Category, issue type, and priority are already stored, so this does not
-    classify the ticket again. Locks use FOR UPDATE SKIP LOCKED. Claim order
-    matches the scheduled queue: critical, high, medium, low, then oldest.
+    Issue type and priority are already stored, so this does not classify the
+    ticket again. Category may be empty for an unclassified ticket. Locks use
+    FOR UPDATE SKIP LOCKED. Claim order matches the scheduled queue: critical,
+    high, medium, low, then oldest.
     """
     with session_scope() as session:
         ticket = session.scalar(
             select(Ticket)
             .where(
                 Ticket.status == TicketStatus.CLASSIFIED,
-                Ticket.category.is_not(None),
                 Ticket.priority.is_not(None),
                 Ticket.issue_type.is_not(None),
             )

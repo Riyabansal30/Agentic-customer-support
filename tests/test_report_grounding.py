@@ -152,3 +152,42 @@ def test_downgrade_drops_uncited_conclusions():
     assert downgraded["inconclusive"] is True
     assert downgraded["confidence"] == "low"
     assert all(item["source"] != "payment:999" for item in downgraded["findings"])
+
+def test_paid_cancellation_removes_stale_recommendation_note():
+    report = {
+        "ticket_id": 101,
+        "recommended_action": "refund_extra_charge",
+        "missing_information": [
+            "The recommendation was changed from refund_extra_charge to request_more_information because the payment records do not support the original action.",
+            "The customer has not provided a preferred cancellation reason.",
+        ],
+        "policy_references": [],
+        "explanation": "Original explanation.",
+    }
+    policies = [
+        {
+            "source_document": "order-cancellation-policy.md",
+            "section_title": "How to handle the request",
+            "chunk_id": "cancellation#refund#01",
+            "text": "Cancel confirmed orders and refund successful payments.",
+        }
+    ]
+    evidence = {
+        "ticket": {"ticket_id": 101},
+    }
+    proposal = {
+        "action": "cancel_order_and_refund",
+        "parameters": {
+            "order_id": 66,
+            "payment_id": 78,
+            "amount": "1500.00",
+            "expected_status": "confirmed",
+        },
+    }
+
+    updated, _ = apply_proposal(report, proposal, policies, evidence)
+
+    assert updated["recommended_action"] == "cancel_order_and_refund"
+    assert updated["missing_information"] == [
+        "The customer has not provided a preferred cancellation reason."
+    ]

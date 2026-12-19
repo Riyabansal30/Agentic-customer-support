@@ -84,6 +84,12 @@ _RULES: tuple[_Rule, ...] = (
             "am i eligible for a refund",
             "entitled to a refund",
             "refund policy",
+            "want to return it for a refund",
+            "return it for a refund",
+            "return my order for a refund",
+            "return this order for a refund",
+            "return an item for a refund",
+            "request a return and refund",
         ),
     ),
     _Rule(
@@ -174,6 +180,11 @@ class RuleBasedClassifier:
         matched = [
             rule for rule in _RULES if any(_contains(text, phrase) for phrase in rule.phrases)
         ]
+        refund_status_matches = [
+            rule for rule in matched if rule.issue_type == "refund_status"
+        ]
+        if refund_status_matches:
+            matched = refund_status_matches
         categories = {rule.category for rule in matched}
         if len(categories) != 1:
             return None
